@@ -34,14 +34,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/faceless-workflow
-          cp .github/workflows/import-upstream.yml /tmp/faceless-workflow/import-upstream.yml
+          cp -a .github/workflows /tmp/faceless-workflow/workflows
           git remote add upstream https://github.com/WhiskeySockets/Baileys.git
           git fetch --depth=1 upstream "refs/tags/${UPSTREAM_TAG}:refs/tags/${UPSTREAM_TAG}"
           UPSTREAM_SHA="$(git rev-parse "refs/tags/${UPSTREAM_TAG}^{commit}")"
           echo "UPSTREAM_SHA=$UPSTREAM_SHA" >> "$GITHUB_ENV"
           git read-tree --reset -u "$UPSTREAM_SHA"
-          mkdir -p .github/workflows
-          cp /tmp/faceless-workflow/import-upstream.yml .github/workflows/import-upstream.yml
+          mkdir -p .github
+          cp -a /tmp/faceless-workflow/workflows .github/workflows
 
       - name: Rebrand the npm package without replacing its implementation
         env:
