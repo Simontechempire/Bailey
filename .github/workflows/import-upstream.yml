@@ -33,11 +33,15 @@ jobs:
           UPSTREAM_TAG: ${{ inputs.upstream_tag }}
         run: |
           set -euo pipefail
+          mkdir -p /tmp/faceless-workflow
+          cp .github/workflows/import-upstream.yml /tmp/faceless-workflow/import-upstream.yml
           git remote add upstream https://github.com/WhiskeySockets/Baileys.git
           git fetch --depth=1 upstream "refs/tags/${UPSTREAM_TAG}:refs/tags/${UPSTREAM_TAG}"
           UPSTREAM_SHA="$(git rev-parse "refs/tags/${UPSTREAM_TAG}^{commit}")"
           echo "UPSTREAM_SHA=$UPSTREAM_SHA" >> "$GITHUB_ENV"
           git read-tree --reset -u "$UPSTREAM_SHA"
+          mkdir -p .github/workflows
+          cp /tmp/faceless-workflow/import-upstream.yml .github/workflows/import-upstream.yml
 
       - name: Rebrand the npm package without replacing its implementation
         env:
@@ -60,6 +64,9 @@ jobs:
           pkg.homepage = 'https://github.com/Simontechempire/Bailey#readme'
           fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n')
           NODE
+
+          { printf '# FACELESS BAILEYS — independent Baileys fork\n\nThis repository is an independently maintained fork of [WhiskeySockets/Baileys](https://github.com/WhiskeySockets/Baileys). It preserves upstream implementation and license notices; it is not an official WhiskeySockets release.\n\n'; cat README.md; } > README.faceless.tmp
+          mv README.faceless.tmp README.md
 
           cat >> LICENSE <<'EOF'
 
