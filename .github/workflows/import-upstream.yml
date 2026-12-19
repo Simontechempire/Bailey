@@ -1,0 +1,118 @@
+name: Import and prepare FACELESS Baileys
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: "Verified WhiskeySockets release tag to fork"
+        required: true
+        default: "v7.2.4"
+      fork_version:
+        description: "Your independent npm version"
+        required: true
+        default: "7.2.5"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-upstream
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Import the complete upstream source tree
+        env:
+          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/WhiskeySockets/Baileys.git
+          git fetch --depth=1 upstream "refs/tags/${UPSTREAM_TAG}:refs/tags/${UPSTREAM_TAG}"
+          UPSTREAM_SHA="$(git rev-parse "refs/tags/${UPSTREAM_TAG}^{commit}")"
+          echo "UPSTREAM_SHA=$UPSTREAM_SHA" >> "$GITHUB_ENV"
+          git read-tree --reset -u "$UPSTREAM_SHA"
+
+      - name: Rebrand the npm package without replacing its implementation
+        env:
+          FORK_VERSION: ${{ inputs.fork_version }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs'
+          const file = 'packages/baileys/package.json'
+          const pkg = JSON.parse(fs.readFileSync(file, 'utf8'))
+          pkg.name = '@facelesstech/baileys'
+          pkg.version = process.env.FORK_VERSION
+          pkg.description = 'Independent Faceless Tech fork of the Baileys WhatsApp Web library.'
+          pkg.repository = {
+            type: 'git',
+            url: 'git+https://github.com/Simontechempire/Bailey.git',
+            directory: 'packages/baileys'
+          }
+          pkg.bugs = { url: 'https://github.com/Simontechempire/Bailey/issues' }
+          pkg.homepage = 'https://github.com/Simontechempire/Bailey#readme'
+          fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n')
+          NODE
+
+          cat >> LICENSE <<'EOF'
+
+          Additional fork copyright:
+          Copyright (c) 2026 SIMON TECH
+
+          This repository is an independent fork. Original upstream notices
+          remain intact. See the upstream project at:
+          https://github.com/WhiskeySockets/Baileys
+          EOF
+
+          cat > FACeless-FORK.md <<'EOF'
+          # FACELESS BAILEYS
+
+          This repository contains the real Baileys source code imported from
+          the official WhiskeySockets/Baileys release tag selected in the
+          import workflow. It is an independent fork maintained by Faceless Tech,
+          not an official WhiskeySockets release and not affiliated with WhatsApp.
+
+          The implementation, protocol code, generated protobuf bindings,
+          workspace packages, tests and build configuration are imported from
+          upstream. Upstream MIT copyright and license notices are preserved.
+
+          Package: `@facelesstech/baileys`
+          Repository: https://github.com/Simontechempire/Bailey
+          EOF
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies and build the real library
+        run: |
+          pnpm install --no-frozen-lockfile
+          pnpm --filter @facelesstech/baileys build
+
+      - name: Run package API checks and tests
+        run: |
+          pnpm --filter @facelesstech/baileys api-gate
+          pnpm --filter @facelesstech/baileys test
+
+      - name: Commit the complete fork to main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Build FACELESS BAILEYS ${{ inputs.fork_version }} from upstream ${{ inputs.upstream_tag }}"
+          git push origin HEAD:main
