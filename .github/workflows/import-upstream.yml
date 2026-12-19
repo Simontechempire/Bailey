@@ -35,7 +35,7 @@ jobs:
 
       - name: Import the complete upstream source tree
         env:
-          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+          UPSTREAM_TAG: ${{ inputs.upstream_tag || 'v7.2.4' }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/faceless-workflow
@@ -50,7 +50,7 @@ jobs:
 
       - name: Rebrand the npm package without replacing its implementation
         env:
-          FORK_VERSION: ${{ inputs.fork_version }}
+          FORK_VERSION: ${{ inputs.fork_version || '7.2.5' }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
@@ -126,5 +126,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Build FACELESS BAILEYS ${{ inputs.fork_version }} from upstream ${{ inputs.upstream_tag }}"
+          git commit -m "Build FACELESS BAILEYS ${{ inputs.fork_version || '7.2.5' }} from upstream ${{ inputs.upstream_tag || 'v7.2.4' }}"
           git push origin HEAD:main
